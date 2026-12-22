@@ -2,7 +2,7 @@
 
 /* ---------- constanten ---------- */
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const DB_NAME = 'thuis';
 const DB_VERSION = 1;
 const PBKDF2_ITERATIONS = 250000;
@@ -780,24 +780,41 @@ async function checkVersion() {
   }
 }
 
+function waitForInstalledWorker(reg, timeoutMs) {
+  return new Promise((resolve) => {
+    if (reg.waiting) return resolve(reg.waiting);
+    const worker = reg.installing;
+    if (!worker) return resolve(null);
+    const done = (value) => { clearTimeout(timer); resolve(value); };
+    const timer = setTimeout(() => done(reg.waiting || null), timeoutMs);
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') done(worker);
+      else if (worker.state === 'redundant') done(null);
+    });
+  });
+}
+
 async function applyUpdate() {
   const btn = document.getElementById('updateBtn');
   btn.disabled = true;
   btn.textContent = 'Bezig…';
   try {
     if (swReg) {
-      await swReg.update();
-      if (swReg.waiting) {
-        swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-        setTimeout(() => location.reload(), 2500);
-        return;
+      await swReg.update().catch(() => {});
+      const worker = await waitForInstalledWorker(swReg, 10000);
+      if (worker) {
+        const switched = new Promise((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+          setTimeout(resolve, 3000);
+        });
+        worker.postMessage({ type: 'SKIP_WAITING' });
+        await switched;
       }
     }
-    location.reload();
   } catch (e) {
-    location.reload();
+    /* val terug op gewoon herladen */
   }
+  location.reload();
 }
 
 async function setupServiceWorker() {
