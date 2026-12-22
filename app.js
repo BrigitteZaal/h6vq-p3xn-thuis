@@ -2,7 +2,7 @@
 
 /* ---------- constanten ---------- */
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const DB_NAME = 'thuis';
 const DB_VERSION = 1;
 const PBKDF2_ITERATIONS = 250000;
