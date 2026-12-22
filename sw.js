@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const CACHE = 'thuis-' + VERSION;
 
 const ASSETS = [
@@ -18,7 +18,9 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE).then((cache) =>
+      cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
 });
 

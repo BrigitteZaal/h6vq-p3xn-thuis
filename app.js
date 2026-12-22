@@ -2,7 +2,7 @@
 
 /* ---------- constanten ---------- */
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const DB_NAME = 'thuis';
 const DB_VERSION = 1;
 const PBKDF2_ITERATIONS = 250000;
@@ -782,15 +782,34 @@ async function checkVersion() {
 
 function waitForInstalledWorker(reg, timeoutMs) {
   return new Promise((resolve) => {
-    if (reg.waiting) return resolve(reg.waiting);
-    const worker = reg.installing;
-    if (!worker) return resolve(null);
-    const done = (value) => { clearTimeout(timer); resolve(value); };
-    const timer = setTimeout(() => done(reg.waiting || null), timeoutMs);
-    worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed') done(worker);
-      else if (worker.state === 'redundant') done(null);
-    });
+    let settled = false;
+    let poll = null;
+    let timer = null;
+    const seen = new WeakSet();
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (poll) clearInterval(poll);
+      resolve(value);
+    };
+    const attach = (worker) => {
+      if (!worker || seen.has(worker)) return;
+      seen.add(worker);
+      if (worker.state === 'installed') return finish(worker);
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed') finish(worker);
+        else if (worker.state === 'redundant') finish(null);
+      });
+    };
+    if (reg.waiting) return finish(reg.waiting);
+    attach(reg.installing);
+    const pollInterval = setInterval(() => {
+      if (reg.waiting) finish(reg.waiting);
+      else if (reg.installing) attach(reg.installing);
+    }, 250);
+    poll = pollInterval;
+    timer = setTimeout(() => finish(reg.waiting || null), timeoutMs);
   });
 }
 
