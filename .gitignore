@@ -1,0 +1,8 @@
+# nooit gegevens in de repository
+*.json.tmp
+thuis-*.json
+sync-*.json
+export-*.json
+backup-*.json
+.env
+.DS_Store
